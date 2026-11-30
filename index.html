@@ -5,29 +5,192 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>INTERNAL DB ACCESS</title>
   <style>
-    :root {
-      --bg: #0d1117;
-      --panel: #161b22;
-      --border: #30363d;
-      --text: #c9d1d9;
-      --accent: #58a6ff;
-      --danger: #f85149;
-      --success: #3fb950;
-    }
+    :root { --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #c9d1d9; --accent: #58a6ff; --danger: #f85149; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; display: flex; justify-content: center; }
     .container { width: 100%; max-width: 480px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
     h1, h2 { margin: 0 0 12px 0; font-size: 1.2rem; color: #fff; }
     .sub { font-size: 0.85rem; color: #8b949e; margin-bottom: 16px; line-height: 1.4; }
-    input {
-      width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 6px;
-      border: 1px solid var(--border); background: #010409; color: #fff;
-      font-size: 1rem; text-transform: uppercase;
-    }
-    button {
-      width: 100%; padding: 12px; border-radius: 6px; border: none;
-      font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.2s;
-    }
+    input { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 6px; border: 1px solid var(--border); background: #010409; color: #fff; font-size: 1rem; text-transform: uppercase; }
+    button { width: 100%; padding: 12px; border-radius: 6px; border: none; font-size: 1rem; font-weight: bold; cursor: pointer; }
     .btn-primary { background: var(--accent); color: #0d1117; }
-    .btn-secondary { background: #21262d; color: var(--text); border: 1px solid var(--border); margin-top:
+    .btn-secondary { background: #21262d; color: var(--text); border: 1px solid var(--border); margin-top: 8px; }
+    .btn-hack { background: var(--danger); color: #fff; margin-top: 16px; }
+    .btn-hack:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+    .hidden { display: none !important; }
+    .status-bar { display: flex; justify-content: space-between; font-size: 0.8rem; color: #8b949e; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .badge { padding: 2px 6px; border-radius: 4px; background: #21262d; color: var(--accent); }
+    .clue-box { background: #010409; border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-top: 14px; line-height: 1.6; white-space: pre-wrap; }
+    .clue-title { font-weight: bold; color: var(--accent); margin-bottom: 8px; font-size: 1.05rem; }
+    .corrupted { color: #ff7b72; background: rgba(248, 81, 73, 0.15); padding: 0 3px; border-radius: 2px; font-weight: bold; }
+    .hack-alert { background: rgba(248, 81, 73, 0.15); border: 1px solid var(--danger); color: #ff7b72; padding: 12px; border-radius: 6px; margin-top: 14px; font-size: 0.9rem; font-weight: bold; }
+    @keyframes glitch { 0%,100% { transform: translate(0); } 25% { transform: translate(-4px, 2px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-3px, -1px); } }
+    .glitch-effect { animation: glitch 0.4s ease-in-out 2; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div id="login-screen" class="card">
+    <h1>🔒 사내 보안 데이터베이스</h1>
+    <p class="sub">진행자에게 안내받은 <b>방 코드</b>와 캐릭터 시트에 기재된 <b>개인 고유코드</b>를 입력하세요.</p>
+    <input type="text" id="room-input" placeholder="방 코드 (예: 4829)" maxlength="6" />
+    <input type="text" id="char-input" placeholder="캐릭터 고유코드 (예: EMP101)" maxlength="10" />
+    <button class="btn-primary" onclick="joinRoom()">시스템 접속</button>
+    <button class="btn-secondary" onclick="createRoom()">+ 새 게임 방 생성 (진행자용)</button>
+  </div>
+
+  <div id="main-screen" class="card hidden">
+    <div class="status-bar">
+      <span>ROOM: <b id="display-room" style="color:#fff;"></b></span>
+      <span>USER: <span id="display-role" class="badge"></span></span>
+    </div>
+    <h2>📂 기밀 데이터 조회</h2>
+    <p class="sub">단서 카드에 적힌 코드를 입력하면 원문 데이터를 열람할 수 있습니다.</p>
+    <input type="text" id="clue-input" placeholder="단서 코드 입력 (예: DB-01)" />
+    <button class="btn-primary" onclick="searchClue()">데이터 조회</button>
+    <div id="hack-banner" class="hack-alert hidden">⚠️ [경고] 비정상적인 해킹이 감지되었습니다. 데이터의 일부가 손상되었습니다.</div>
+    <div id="clue-result" class="clue-box hidden">
+      <div id="clue-title" class="clue-title"></div>
+      <div id="clue-content"></div>
+    </div>
+    <div id="hacker-panel" class="hidden">
+      <button id="hack-btn" class="btn-hack" onclick="executeHack()">☠️ [시스템 침투] 현재 단서 데이터 손상시키기</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  // [필수 수정 1] 본인 Firebase 설정값으로 교체하세요
+  const firebaseConfig = {
+    apiKey: "여기에_API_KEY_붙여넣기",
+    authDomain: "프로젝트ID.firebaseapp.com",
+    databaseURL: "https://프로젝트ID-default-rtdb.firebaseio.com",
+    projectId: "프로젝트ID",
+    storageBucket: "프로젝트ID.appspot.com",
+    messagingSenderId: "숫자ID",
+    appId: "앱ID"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // [수정 2] 캐릭터 고유코드 설정 (isHacker: true 만 해킹 가능)
+  const CHARACTER_CODES = {
+    "EMP101": { name: "김팀장", isHacker: false },
+    "EMP102": { name: "이부장", isHacker: false },
+    "EMP103": { name: "박차장", isHacker: false },
+    "EMP104": { name: "정과장", isHacker: false },
+    "EMP105": { name: "최사원", isHacker: false },
+    "HACK99": { name: "심인턴", isHacker: true }
+  };
+
+  // [수정 3] 단서 데이터베이스 설정
+  const CLUE_DATABASE = {
+    "DB-01": {
+      title: "[DB-01] 법인카드 결재 승인 내역",
+      hackable: true,
+      normalText: "2026년 11월 24일 23:15\n승인자: 박상무 / 사용처: 강남 비공개 룸살롱\n결제 금액: 4,800,000원\n비고: 정과장 프로젝트 리베이트 정산 건으로 처리 완료.",
+      hackedText: "2026년 11월 24일 23:15\n승인자: [DATA CORRUPTED] / 사용처: 강남 █████\n결제 금액: █,███,000원\n비고: ███ 프로젝트 ████ 정산 건으로 처리 완료."
+    },
+    "DB-02": {
+      title: "[DB-02] 사내 메신저 백업 로그",
+      hackable: true,
+      normalText: "발신: 심인턴 → 수신: 외부 대포폰(010-XXXX-9912)\n내용: '오늘 밤 10시 서버실 백업 종료 직후, 상무님 개인 금고 비밀번호 전달하겠습니다. 약조하신 코인 지갑 입금 확인했습니다.'",
+      hackedText: "발신: [UNKNOWN] → 수신: 외부 █████(010-XXXX-████)\n내용: '오늘 밤 ██시 ████ 종료 직후, ████ 개인 금고 ███████████. 약조하신 ████ 입금 확인했습니다.'"
+    },
+    "DB-03": {
+      title: "[DB-03] 1층 로비 보안 출입 기록",
+      hackable: false,
+      normalText: "21:40 정과장 퇴근 태그\n22:05 박상무 재입실 태그\n22:18 김팀장 3층 연구실 출입 태그",
+      hackedText: ""
+    }
+  };
+
+  let currentRoom = "", currentUser = null, selectedClueCode = "", roomHackedState = {};
+
+  window.createRoom = async () => {
+    const newCode = Math.floor(1000 + Math.random() * 9000).toString();
+    await set(ref(db, `rooms/${newCode}`), { createdAt: Date.now(), hackedClues: { _init: false } });
+    document.getElementById("room-input").value = newCode;
+    alert(`새 게임 방 생성 완료!\n방 코드: [ ${newCode} ]`);
+  };
+
+  window.joinRoom = async () => {
+    const roomCode = document.getElementById("room-input").value.trim().toUpperCase();
+    const charCode = document.getElementById("char-input").value.trim().toUpperCase();
+    if (!roomCode || !charCode) return alert("방 코드와 캐릭터 고유코드를 모두 입력하세요.");
+    const userInfo = CHARACTER_CODES[charCode];
+    if (!userInfo) return alert("유효하지 않은 캐릭터 고유코드입니다.");
+    const snapshot = await get(ref(db, `rooms/${roomCode}`));
+    if (!snapshot.exists()) return alert("존재하지 않는 방 코드입니다.");
+
+    currentRoom = roomCode;
+    currentUser = userInfo;
+    document.getElementById("login-screen").classList.add("hidden");
+    document.getElementById("main-screen").classList.remove("hidden");
+    document.getElementById("display-room").innerText = currentRoom;
+    document.getElementById("display-role").innerText = `${currentUser.name} (${charCode})`;
+
+    onValue(ref(db, `rooms/${currentRoom}/hackedClues`), (snap) => {
+      const prevState = { ...roomHackedState };
+      roomHackedState = snap.val() || {};
+      if (selectedClueCode) {
+        const justGotHacked = !prevState[selectedClueCode] && roomHackedState[selectedClueCode];
+        renderClue(selectedClueCode, justGotHacked);
+      }
+    });
+  };
+
+  window.searchClue = () => {
+    const code = document.getElementById("clue-input").value.trim().toUpperCase();
+    if (!CLUE_DATABASE[code]) return alert("일치하는 단서 코드가 없습니다. (예: DB-01)");
+    selectedClueCode = code;
+    renderClue(code, false);
+  };
+
+  function renderClue(code, triggerGlitch) {
+    const clue = CLUE_DATABASE[code];
+    const isHacked = Boolean(roomHackedState[code]);
+    const resultBox = document.getElementById("clue-result");
+    const hackBanner = document.getElementById("hack-banner");
+    const hackerPanel = document.getElementById("hacker-panel");
+    const hackBtn = document.getElementById("hack-btn");
+
+    resultBox.classList.remove("hidden");
+    document.getElementById("clue-title").innerText = clue.title;
+
+    if (isHacked) {
+      hackBanner.classList.remove("hidden");
+      document.getElementById("clue-content").innerHTML = clue.hackedText.replace(/(\[.*?\]|█+)/g, '<span class="corrupted">$1</span>');
+      if (triggerGlitch) {
+        resultBox.classList.remove("glitch-effect");
+        void resultBox.offsetWidth;
+        resultBox.classList.add("glitch-effect");
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      }
+    } else {
+      hackBanner.classList.add("hidden");
+      document.getElementById("clue-content").innerText = clue.normalText;
+    }
+
+    if (currentUser.isHacker && clue.hackable) {
+      hackerPanel.classList.remove("hidden");
+      hackBtn.disabled = isHacked;
+      hackBtn.innerText = isHacked ? "🔒 데이터 손상 완료 (되돌리기 불가)" : `☠️ [시스템 침투] ${code} 데이터 손상시키기 (되돌리기 불가)`;
+    } else {
+      hackerPanel.classList.add("hidden");
+    }
+  }
+
+  window.executeHack = async () => {
+    if (!currentUser.isHacker || !selectedClueCode) return;
+    if (!confirm(`[경고] 정말 '${selectedClueCode}' 데이터를 손상시키겠습니까?\n실행 즉시 모든 인원의 화면이 변조되며 되돌릴 수 없습니다.`)) return;
+    await set(ref(db, `rooms/${currentRoom}/hackedClues/${selectedClueCode}`), true);
+  };
+</script>
+</body>
+</html>
