@@ -8,7 +8,7 @@
     :root { --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #c9d1d9; --accent: #58a6ff; --danger: #f85149; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; display: flex; justify-content: center; }
-    .container { width: 100%; max-width: 480px; }
+    .container { width: 100%; max-width: 500px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
     h1, h2 { margin: 0 0 12px 0; font-size: 1.2rem; color: #fff; }
     .sub { font-size: 0.85rem; color: #8b949e; margin-bottom: 16px; line-height: 1.4; }
@@ -16,128 +16,212 @@
     button { width: 100%; padding: 12px; border-radius: 6px; border: none; font-size: 1rem; font-weight: bold; cursor: pointer; }
     .btn-primary { background: var(--accent); color: #0d1117; }
     .btn-secondary { background: #21262d; color: var(--text); border: 1px solid var(--border); margin-top: 8px; }
-    .btn-hack { background: var(--danger); color: #fff; margin-top: 16px; }
-    .btn-hack:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+    .btn-danger { background: var(--danger); color: #fff; }
     .hidden { display: none !important; }
     .status-bar { display: flex; justify-content: space-between; font-size: 0.8rem; color: #8b949e; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
     .badge { padding: 2px 6px; border-radius: 4px; background: #21262d; color: var(--accent); }
-    .clue-box { background: #010409; border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-top: 14px; line-height: 1.6; white-space: pre-wrap; }
-    .clue-title { font-weight: bold; color: var(--accent); margin-bottom: 8px; font-size: 1.05rem; }
-    .corrupted { color: #ff7b72; background: rgba(248, 81, 73, 0.15); padding: 0 3px; border-radius: 2px; font-weight: bold; }
+    
+    /* 단서 및 표 스타일 */
+    .clue-box { background: #010409; border: 1px solid var(--border); border-radius: 6px; padding: 14px; margin-top: 14px; overflow-x: auto; }
+    .clue-title { font-weight: bold; color: var(--accent); margin-bottom: 10px; font-size: 1.05rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; }
+    th, td { border: 1px solid var(--border); padding: 8px; }
+    th { background: #161b22; color: #fff; }
+    .corrupted { color: #ff7b72; background: rgba(248, 81, 73, 0.18); font-weight: bold; }
+
+    /* 해킹 감지 배너 */
     .hack-alert { background: rgba(248, 81, 73, 0.15); border: 1px solid var(--danger); color: #ff7b72; padding: 12px; border-radius: 6px; margin-top: 14px; font-size: 0.9rem; font-weight: bold; }
     @keyframes glitch { 0%,100% { transform: translate(0); } 25% { transform: translate(-4px, 2px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-3px, -1px); } }
     .glitch-effect { animation: glitch 0.4s ease-in-out 2; }
+
+    /* 해커 전용 모달 팝업 */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 999; }
+    .modal-box { background: #161b22; border: 1px solid var(--danger); border-radius: 10px; padding: 20px; width: 100%; max-width: 360px; text-align: center; }
+    .modal-title { color: var(--danger); font-size: 1.15rem; font-weight: bold; margin-bottom: 10px; }
+    .modal-desc { font-size: 0.88rem; color: #c9d1d9; margin-bottom: 18px; line-height: 1.5; }
+    .modal-btns { display: flex; gap: 10px; }
   </style>
 </head>
 <body>
 <div class="container">
+  <!-- 1. 입장 화면 -->
   <div id="login-screen" class="card">
     <h1>🔒 사내 보안 데이터베이스</h1>
-    <p class="sub">진행자에게 안내받은 <b>방 코드</b>와 캐릭터 시트에 기재된 <b>개인 고유코드</b>를 입력하세요.</p>
-    <input type="text" id="room-input" placeholder="방 코드 (예: 4829)" maxlength="6" />
-    <input type="text" id="char-input" placeholder="캐릭터 고유코드 (예: EMP101)" maxlength="10" />
+    <p class="sub">GM에게 전달받은 <b>게임 코드(4자리)</b>와 본인의 <b>캐릭터 코드(001~006)</b>를 입력하세요.</p>
+    <input type="text" id="room-input" placeholder="게임 코드 (예: 4829)" maxlength="4" />
+    <input type="text" id="char-input" placeholder="캐릭터 코드 (예: 001)" maxlength="6" />
     <button class="btn-primary" onclick="joinRoom()">시스템 접속</button>
-    <button class="btn-secondary" onclick="createRoom()">+ 새 게임 방 생성 (진행자용)</button>
+    <button class="btn-secondary" onclick="createRoom()">+ 새 게임 생성 (GM 전용)</button>
   </div>
 
+  <!-- 2. 단서 조회 메인 화면 -->
   <div id="main-screen" class="card hidden">
     <div class="status-bar">
-      <span>ROOM: <b id="display-room" style="color:#fff;"></b></span>
-      <span>USER: <span id="display-role" class="badge"></span></span>
+      <span>GAME: <b id="display-room" style="color:#fff;"></b></span>
+      <span>CODE: <span id="display-role" class="badge"></span></span>
     </div>
     <h2>📂 기밀 데이터 조회</h2>
-    <p class="sub">단서 카드에 적힌 코드를 입력하면 원문 데이터를 열람할 수 있습니다.</p>
-    <input type="text" id="clue-input" placeholder="단서 코드 입력 (예: DB-01)" />
+    <p class="sub">단서 카드에 적힌 두 자리 코드를 입력하세요.</p>
+    <input type="text" id="clue-input" placeholder="단서 코드 입력 (예: 01)" maxlength="4" />
     <button class="btn-primary" onclick="searchClue()">데이터 조회</button>
-    <div id="hack-banner" class="hack-alert hidden">⚠️ [경고] 비정상적인 해킹이 감지되었습니다. 데이터의 일부가 손상되었습니다.</div>
+
+    <!-- 해킹 경고 문구 -->
+    <div id="hack-banner" class="hack-alert hidden">⚠️ 해당 자료가 해킹되었습니다.</div>
+
+    <!-- 단서 출력 영역 -->
     <div id="clue-result" class="clue-box hidden">
       <div id="clue-title" class="clue-title"></div>
       <div id="clue-content"></div>
     </div>
-    <div id="hacker-panel" class="hidden">
-      <button id="hack-btn" class="btn-hack" onclick="executeHack()">☠️ [시스템 침투] 현재 단서 데이터 손상시키기</button>
+  </div>
+</div>
+
+<!-- 해커 전용 Yes/No 선택 팝업 -->
+<div id="hack-modal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-title">☠️ 이 자료를 해킹하시겠습니까?</div>
+    <div class="modal-desc">
+      <b>YES</b> 선택 시 해당 단서의 핵심 정보가 영구 손상되며, 현재 이 자료를 열람 중인 모든 인원에게 해킹 경고가 즉시 전송됩니다.<br><br>
+      <b>NO</b> 선택 시 원문 그대로 열람하며 타인에게 영향을 주지 않습니다.
+    </div>
+    <div class="modal-btns">
+      <button class="btn-danger" onclick="confirmHackChoice(true)">YES</button>
+      <button class="btn-secondary" style="margin-top:0;" onclick="confirmHackChoice(false)">NO</button>
     </div>
   </div>
 </div>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  import { getDatabase, ref, set, get, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  // [필수 수정 1] 본인 Firebase 설정값으로 교체하세요
+  // =========================================================================
+  // [필수 입력] 본인의 Firebase 설정값으로 교체하세요
+  // =========================================================================
   const firebaseConfig = {
-    apiKey: "여기에_API_KEY_붙여넣기",
-    authDomain: "프로젝트ID.firebaseapp.com",
-    databaseURL: "https://프로젝트ID-default-rtdb.firebaseio.com",
-    projectId: "프로젝트ID",
-    storageBucket: "프로젝트ID.appspot.com",
-    messagingSenderId: "숫자ID",
-    appId: "앱ID"
-  };
+  apiKey: "AIzaSyBlE9YLXX544uHOgm4ER_fWVvm8DTh9a80",
+  authDomain: "sample-6ec47.firebaseapp.com",
+  databaseURL: "https://sample-6ec47-default-rtdb.firebaseio.com",
+  projectId: "sample-6ec47",
+  storageBucket: "sample-6ec47.firebasestorage.app",
+  messagingSenderId: "1025380191283",
+  appId: "1:1025380191283:web:672757d590620c1251e746"
+};
 
   const app = initializeApp(firebaseConfig);
   const db = getDatabase(app);
 
-  // [수정 2] 캐릭터 고유코드 설정 (isHacker: true 만 해킹 가능)
+  // 24시간(밀리초) 만료 기준
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+  // 캐릭터 코드 설정 (006이 해커 역할)
   const CHARACTER_CODES = {
-    "EMP101": { name: "김팀장", isHacker: false },
-    "EMP102": { name: "이부장", isHacker: false },
-    "EMP103": { name: "박차장", isHacker: false },
-    "EMP104": { name: "정과장", isHacker: false },
-    "EMP105": { name: "최사원", isHacker: false },
-    "HACK99": { name: "심인턴", isHacker: true }
+    "001": { isHacker: false },
+    "002": { isHacker: false },
+    "003": { isHacker: false },
+    "004": { isHacker: false },
+    "005": { isHacker: false },
+    "006": { isHacker: true }
   };
 
-  // [수정 3] 단서 데이터베이스 설정
+  // 단서 데이터베이스 (두 자리 코드 "01" 및 샘플 표 데이터)
   const CLUE_DATABASE = {
-    "DB-01": {
-      title: "[DB-01] 법인카드 결재 승인 내역",
+    "01": {
+      title: "[01] 법인카드 및 서버실 출입 대조표",
       hackable: true,
-      normalText: "2026년 11월 24일 23:15\n승인자: 박상무 / 사용처: 강남 비공개 룸살롱\n결제 금액: 4,800,000원\n비고: 정과장 프로젝트 리베이트 정산 건으로 처리 완료.",
-      hackedText: "2026년 11월 24일 23:15\n승인자: [DATA CORRUPTED] / 사용처: 강남 █████\n결제 금액: █,███,000원\n비고: ███ 프로젝트 ████ 정산 건으로 처리 완료."
-    },
-    "DB-02": {
-      title: "[DB-02] 사내 메신저 백업 로그",
-      hackable: true,
-      normalText: "발신: 심인턴 → 수신: 외부 대포폰(010-XXXX-9912)\n내용: '오늘 밤 10시 서버실 백업 종료 직후, 상무님 개인 금고 비밀번호 전달하겠습니다. 약조하신 코인 지갑 입금 확인했습니다.'",
-      hackedText: "발신: [UNKNOWN] → 수신: 외부 █████(010-XXXX-████)\n내용: '오늘 밤 ██시 ████ 종료 직후, ████ 개인 금고 ███████████. 약조하신 ████ 입금 확인했습니다.'"
-    },
-    "DB-03": {
-      title: "[DB-03] 1층 로비 보안 출입 기록",
-      hackable: false,
-      normalText: "21:40 정과장 퇴근 태그\n22:05 박상무 재입실 태그\n22:18 김팀장 3층 연구실 출입 태그",
-      hackedText: ""
+      normalHtml: `
+        <table>
+          <thead>
+            <tr><th>시간</th><th>대상</th><th>구역 / 내역</th><th>비고</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>21:30</td><td>정과장</td><td>3층 연구실 출입</td><td>정상 퇴근 처리</td></tr>
+            <tr><td>22:15</td><td>박상무</td><td>법인카드 480만원 결제</td><td>강남 비공개 접대</td></tr>
+            <tr><td>22:40</td><td>심인턴</td><td>B1 메인 서버실 접속</td><td>외부 IP 데이터 전송</td></tr>
+            <tr><td>23:05</td><td>강부장</td><td>임원실 복도 CCTV 포착</td><td>서류 봉투 소지</td></tr>
+          </tbody>
+        </table>
+      `,
+      hackedHtml: `
+        <table>
+          <thead>
+            <tr><th>시간</th><th>대상</th><th>구역 / 내역</th><th>비고</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>21:30</td><td>정과장</td><td>3층 연구실 출입</td><td>정상 퇴근 처리</td></tr>
+            <tr><td>22:15</td><td>박상무</td><td>법인카드 <span class="corrupted">███만원</span> 결제</td><td><span class="corrupted">[DATA CORRUPTED]</span></td></tr>
+            <tr><td><span class="corrupted">██:██</span></td><td><span class="corrupted">██████</span></td><td><span class="corrupted">B1 █████ 접속</span></td><td><span class="corrupted">외부 IP ██████</span></td></tr>
+            <tr><td>23:05</td><td>강부장</td><td>임원실 복도 CCTV 포착</td><td>서류 봉투 소지</td></tr>
+          </tbody>
+        </table>
+      `
     }
   };
 
-  let currentRoom = "", currentUser = null, selectedClueCode = "", roomHackedState = {};
+  let currentRoom = "", currentCharCode = "", currentUser = null, selectedClueCode = "", roomHackedState = {};
 
+  // 1. 24시간 지난 방 자동 정리 함수
+  async function cleanupExpiredRooms() {
+    try {
+      const snap = await get(ref(db, "rooms"));
+      if (!snap.exists()) return;
+      const rooms = snap.val();
+      const now = Date.now();
+      for (const [code, data] of Object.entries(rooms)) {
+        if (data.createdAt && (now - data.createdAt > ONE_DAY_MS)) {
+          await remove(ref(db, `rooms/${code}`));
+        }
+      }
+    } catch (e) {
+      console.error("정리 중 오류:", e);
+    }
+  }
+
+  // 2. 새 게임 생성 (GM용)
   window.createRoom = async () => {
+    await cleanupExpiredRooms(); // 생성 시 만료된 방 자동 청소
     const newCode = Math.floor(1000 + Math.random() * 9000).toString();
-    await set(ref(db, `rooms/${newCode}`), { createdAt: Date.now(), hackedClues: { _init: false } });
+    await set(ref(db, `rooms/${newCode}`), {
+      createdAt: Date.now(),
+      hackedClues: { _init: false }
+    });
     document.getElementById("room-input").value = newCode;
-    alert(`새 게임 방 생성 완료!\n방 코드: [ ${newCode} ]`);
+    alert(`새 게임이 생성되었습니다!\n\n게임 코드: [ ${newCode} ]\n(이 코드는 생성 후 24시간이 지나면 자동 삭제됩니다.)`);
   };
 
+  // 3. 게임 입장
   window.joinRoom = async () => {
     const roomCode = document.getElementById("room-input").value.trim().toUpperCase();
     const charCode = document.getElementById("char-input").value.trim().toUpperCase();
-    if (!roomCode || !charCode) return alert("방 코드와 캐릭터 고유코드를 모두 입력하세요.");
+    if (!roomCode || !charCode) return alert("게임 코드와 캐릭터 코드를 모두 입력하세요.");
+
     const userInfo = CHARACTER_CODES[charCode];
-    if (!userInfo) return alert("유효하지 않은 캐릭터 고유코드입니다.");
-    const snapshot = await get(ref(db, `rooms/${roomCode}`));
-    if (!snapshot.exists()) return alert("존재하지 않는 방 코드입니다.");
+    if (!userInfo) return alert("유효하지 않은 캐릭터 코드입니다. (001~006)");
+
+    const roomRef = ref(db, `rooms/${roomCode}`);
+    const snap = await get(roomRef);
+    if (!snap.exists()) return alert("존재하지 않거나 만료된 게임 코드입니다.");
+
+    // 24시간 경과 여부 체크 후 만료 시 삭제
+    const roomData = snap.val();
+    if (roomData.createdAt && (Date.now() - roomData.createdAt > ONE_DAY_MS)) {
+      await remove(roomRef);
+      return alert("24시간이 지나 자동 삭제된 게임 코드입니다.");
+    }
 
     currentRoom = roomCode;
+    currentCharCode = charCode;
     currentUser = userInfo;
+
     document.getElementById("login-screen").classList.add("hidden");
     document.getElementById("main-screen").classList.remove("hidden");
     document.getElementById("display-room").innerText = currentRoom;
-    document.getElementById("display-role").innerText = `${currentUser.name} (${charCode})`;
+    document.getElementById("display-role").innerText = currentCharCode;
 
-    onValue(ref(db, `rooms/${currentRoom}/hackedClues`), (snap) => {
+    // 실시간 해킹 상태 구독
+    onValue(ref(db, `rooms/${currentRoom}/hackedClues`), (s) => {
       const prevState = { ...roomHackedState };
-      roomHackedState = snap.val() || {};
+      roomHackedState = s.val() || {};
       if (selectedClueCode) {
         const justGotHacked = !prevState[selectedClueCode] && roomHackedState[selectedClueCode];
         renderClue(selectedClueCode, justGotHacked);
@@ -145,27 +229,48 @@
     });
   };
 
+  // 4. 단서 조회 (해커인 경우 미해킹 단서 진입 시 팝업 호출)
   window.searchClue = () => {
     const code = document.getElementById("clue-input").value.trim().toUpperCase();
-    if (!CLUE_DATABASE[code]) return alert("일치하는 단서 코드가 없습니다. (예: DB-01)");
+    if (!CLUE_DATABASE[code]) return alert("일치하는 단서 코드가 없습니다. (예: 01)");
+
     selectedClueCode = code;
-    renderClue(code, false);
+    const clue = CLUE_DATABASE[code];
+    const isAlreadyHacked = Boolean(roomHackedState[code]);
+
+    // 해커(006)이고, 해킹 가능한 단서이며, 아직 해킹되지 않은 경우 -> 팝업 먼저 표시
+    if (currentUser.isHacker && clue.hackable && !isAlreadyHacked) {
+      document.getElementById("hack-modal").classList.remove("hidden");
+    } else {
+      renderClue(code, false);
+    }
   };
 
+  // 5. 해커 팝업 선택 처리 (YES / NO)
+  window.confirmHackChoice = async (doHack) => {
+    document.getElementById("hack-modal").classList.add("hidden");
+    if (doHack) {
+      // YES: 서버에 해킹 상태 기록 -> onValue를 통해 본인 및 다른 모든 플레이어 화면 즉시 갱신
+      await set(ref(db, `rooms/${currentRoom}/hackedClues/${selectedClueCode}`), true);
+    } else {
+      // NO: 타인에게 영향 없이 원문 그대로 렌더링
+      renderClue(selectedClueCode, false);
+    }
+  };
+
+  // 6. 단서 화면 렌더링
   function renderClue(code, triggerGlitch) {
     const clue = CLUE_DATABASE[code];
     const isHacked = Boolean(roomHackedState[code]);
     const resultBox = document.getElementById("clue-result");
     const hackBanner = document.getElementById("hack-banner");
-    const hackerPanel = document.getElementById("hacker-panel");
-    const hackBtn = document.getElementById("hack-btn");
 
     resultBox.classList.remove("hidden");
     document.getElementById("clue-title").innerText = clue.title;
 
     if (isHacked) {
       hackBanner.classList.remove("hidden");
-      document.getElementById("clue-content").innerHTML = clue.hackedText.replace(/(\[.*?\]|█+)/g, '<span class="corrupted">$1</span>');
+      document.getElementById("clue-content").innerHTML = clue.hackedHtml;
       if (triggerGlitch) {
         resultBox.classList.remove("glitch-effect");
         void resultBox.offsetWidth;
@@ -174,23 +279,9 @@
       }
     } else {
       hackBanner.classList.add("hidden");
-      document.getElementById("clue-content").innerText = clue.normalText;
-    }
-
-    if (currentUser.isHacker && clue.hackable) {
-      hackerPanel.classList.remove("hidden");
-      hackBtn.disabled = isHacked;
-      hackBtn.innerText = isHacked ? "🔒 데이터 손상 완료 (되돌리기 불가)" : `☠️ [시스템 침투] ${code} 데이터 손상시키기 (되돌리기 불가)`;
-    } else {
-      hackerPanel.classList.add("hidden");
+      document.getElementById("clue-content").innerHTML = clue.normalHtml;
     }
   }
-
-  window.executeHack = async () => {
-    if (!currentUser.isHacker || !selectedClueCode) return;
-    if (!confirm(`[경고] 정말 '${selectedClueCode}' 데이터를 손상시키겠습니까?\n실행 즉시 모든 인원의 화면이 변조되며 되돌릴 수 없습니다.`)) return;
-    await set(ref(db, `rooms/${currentRoom}/hackedClues/${selectedClueCode}`), true);
-  };
 </script>
 </body>
 </html>
